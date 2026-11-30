@@ -9,10 +9,11 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 let chromium;
-try {
-  ({ chromium } = require('playwright'));
-} catch {
-  ({ chromium } = require('/opt/node-tools/node_modules/playwright'));
+for (const load of [() => require('playwright'), () => createRequire(new URL('../../web/package.json', import.meta.url))('playwright'), () => require('/opt/node-tools/node_modules/playwright')]) {
+  try {
+    ({ chromium } = load());
+    break;
+  } catch {}
 }
 const extDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../build/Ingles-extensao');
 let ctx, sw, extId;

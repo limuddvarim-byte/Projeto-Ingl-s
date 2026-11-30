@@ -1,0 +1,228 @@
+# Compila a tríade Inglês (PC, celular e extensão), roda os testes e publica tudo nas Releases.
+name: Build e Release
+
+on:
+  push:
+    branches: ['main', 'claude/**']
+    paths-ignore: ['**/*.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  web:
+    name: Interface + extensão + testes
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - id: v
+        run: echo "version=$(cat version.txt).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+      - name: Dependências
+        working-directory: web
+        run: npm ci
+      - name: Ícones (a partir de assets/logo.png e assets/real-world.png)
+        run: node scripts/icons.mjs
+      - name: Build da interface
+        working-directory: web
+        env:
+          APP_VERSION: ${{ steps.v.outputs.version }}
+          SYNC_URL: ${{ vars.SYNC_URL }}
+        run: node build.mjs
+      - name: Testes de lógica
+        working-directory: web
+        run: npm test
+      - name: Testes do servidor de sincronização
+        working-directory: worker
+        run: node --test test/*.test.mjs
+      - name: Navegador de testes
+        working-directory: web
+        run: |
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Testes da interface (Chromium)
+        working-directory: web
+        run: npm run e2e
+      - name: Extensão
+        working-directory: extension
+        env:
+          APP_VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          node build.mjs
+          node --test --test-concurrency=1 test/extension.test.mjs
+      - name: Servidor de sincronização em arquivo único (para colar no painel da Cloudflare)
+        working-directory: web
+        run: npx esbuild ../worker/src/index.js --bundle --format=esm --minify --outfile=../dist/ingles-sync-worker.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: web/dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extensao
+          path: |
+            dist/Ingles-extensao.zip
+            dist/ingles-sync-worker.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extensao-pasta
+          path: extension/build/Ingles-extensao
+
+  android:
+    name: App Android (APK)
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: android/app/src/main/assets/web
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Chave de assinatura própria (opcional, via secret)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/ingles.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/ingles.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Build + testes
+        working-directory: android
+        env:
+          APP_VERSION: ${{ needs.web.outputs.version }}
+          VERSION_CODE: ${{ github.run_number }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease testReleaseUnitTest --no-daemon --stacktrace
+      - name: Conferir assinatura
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK" | head -5
+          mkdir -p out && cp "$APK" out/Ingles.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/Ingles.apk
+
+  windows:
+    name: App do PC (instalador Windows)
+    needs: web
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: desktop/src/main/resources/web
+      - uses: actions/download-artifact@v4
+        with:
+          name: extensao-pasta
+          path: extensao-pasta
+      - uses: actions/setup-java@v4
+        with:
+          distribution: liberica
+          java-version: 21
+          java-package: jdk+fx
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Build + testes
+        working-directory: desktop
+        env:
+          APP_VERSION: ${{ needs.web.outputs.version }}
+        run: gradle test jpackageInput -PbundledFx --no-daemon
+      - name: Extensão junto no instalador
+        run: cp -r extensao-pasta desktop/build/jpackage-input/extensao
+      - name: Autoteste da janela (Windows real)
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          INGLES_SELFTEST: ${{ github.workspace }}\selftest.png
+        run: java -cp "desktop/build/jpackage-input/*" app.ingles.Main | tee selftest.txt; grep -q '"app":true' selftest.txt
+      - name: WiX Toolset
+        shell: pwsh
+        run: |
+          if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) {
+            choco install wixtoolset --no-progress -y
+            $wix = Get-ChildItem "C:\Program Files (x86)" -Filter "WiX Toolset*" | Select-Object -First 1
+            "$($wix.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+      - name: Instalador (jpackage)
+        env:
+          APP_VERSION: ${{ needs.web.outputs.version }}
+        run: |
+          COMMON=(--type exe --app-version "$APP_VERSION" --vendor "Inglês" --description "Inglês — frases, flashcards e streaming"
+            --input desktop/build/jpackage-input --main-jar "ingles-desktop-$APP_VERSION.jar" --main-class app.ingles.Main
+            --icon desktop/packaging/Ingles.ico --dest out
+            --add-modules java.base,java.desktop,java.net.http,java.prefs,java.logging,java.xml,jdk.crypto.ec,jdk.unsupported,jdk.jsobject,javafx.base,javafx.graphics,javafx.controls,javafx.web,javafx.media,javafx.swing
+            --jlink-options "--strip-debug --no-header-files --no-man-pages"
+            --java-options "-Dfile.encoding=UTF-8"
+            --win-per-user-install --win-menu --win-menu-group "Inglês" --win-shortcut
+            --win-upgrade-uuid 7c1f3a9e-5b2d-4e8a-9f6c-2d4b8e1a6c35)
+          jpackage --name "Inglês" "${COMMON[@]}" || jpackage --name "Ingles" "${COMMON[@]}"
+          ls out
+          mv out/*.exe out/Ingles-Setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/Ingles-Setup.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autoteste-windows
+          path: selftest.png
+          if-no-files-found: ignore
+
+  release:
+    name: Publicar nas Releases
+    needs: [web, android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - name: Publicar
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.web.outputs.version }}
+          name: Inglês ${{ needs.web.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            ## Inglês ${{ needs.web.outputs.version }}
+
+            | Plataforma | Arquivo |
+            |---|---|
+            | 💻 Computador (Windows, instalador) | **Ingles-Setup.exe** — instala por cima da versão anterior e abre junto com o Windows |
+            | 📱 Celular (Android) | **Ingles.apk** — atualiza por cima da versão anterior, sem perder dados |
+            | 🧩 Extensão do Chrome | **Ingles-extensao.zip** — extraia por cima da pasta antiga e clique em ⟳ em chrome://extensions |
+            | ☁️ Servidor de sincronização | **ingles-sync-worker.js** — para colar no painel da Cloudflare (veja docs/SINCRONIZACAO-CLOUDFLARE.md) |
+
+            Commit: ${{ github.sha }}
+          files: |
+            art/windows/Ingles-Setup.exe
+            art/android/Ingles.apk
+            art/extensao/Ingles-extensao.zip
+            art/extensao/ingles-sync-worker.js
