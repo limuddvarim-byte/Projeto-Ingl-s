@@ -1,0 +1,17 @@
+node_modules/
+web/dist/
+web/src/config.js
+desktop/src/main/resources/web/
+android/app/src/main/assets/web/
+extension/ui/
+build/
+.gradle/
+*/build/
+android/local.properties
+android/.gradle/
+desktop/.gradle/
+dist/
+*.class
+.idea/
+.DS_Store
+worker/.wrangler/
