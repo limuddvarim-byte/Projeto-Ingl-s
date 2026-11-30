@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+def baseVersion = rootProject.file('../version.txt').text.trim()
+def appVersion = System.getenv('APP_VERSION') ?: "${baseVersion}.0"
+// versionCode sempre crescente: vem do número da execução do GitHub Actions
+def code = (System.getenv('VERSION_CODE') ?: '1').toInteger()
+
+android {
+    namespace 'app.ingles'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.ingles'
+        minSdk 26
+        targetSdk 35
+        versionCode code
+        versionName appVersion
+        resourceConfigurations += ['pt', 'en']
+    }
+
+    // Mesma assinatura em todas as versões = o APK novo instala por cima do antigo, sem perder dados.
+    signingConfigs {
+        release {
+            def ks = System.getenv('ANDROID_KEYSTORE_PATH')
+            storeFile ks ? file(ks) : rootProject.file('keystore/ingles-release.jks')
+            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: 'inglestriade'
+            keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: 'ingles'
+            keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: 'inglestriade'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        resources { excludes += ['META-INF/*.kotlin_module', 'META-INF/DEPENDENCIES'] }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.activity:activity:1.9.3'
+    implementation 'androidx.core:core:1.13.1'
+    // ML Kit: reconhecimento de texto no aparelho (offline, modelo embutido)
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

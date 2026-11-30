@@ -69,12 +69,9 @@ for (const [d, f] of Object.entries(dens)) {
   const res = A(`android/app/src/main/res/mipmap-${d}`);
   await out(logo, Math.round(48 * f), path.join(res, 'ic_launcher.png'));
   await out(logo, Math.round(48 * f), path.join(res, 'ic_launcher_round.png'));
-  // adaptativo: 108dp, arte ocupando o quadro todo (o sistema recorta as bordas)
+  // adaptativo: 108dp com a arte ocupando o quadro todo (o sistema recorta as bordas em círculo/squircle)
   const fg = Math.round(108 * f);
-  await sharp(logo).resize(Math.round(fg * 0.86), Math.round(fg * 0.86)).extend({
-    top: Math.round(fg * 0.07), bottom: fg - Math.round(fg * 0.86) - Math.round(fg * 0.07), left: Math.round(fg * 0.07), right: fg - Math.round(fg * 0.86) - Math.round(fg * 0.07),
-    background: { r: 0, g: 0, b: 0, alpha: 0 },
-  }).png().toFile(path.join(res, 'ic_launcher_foreground.png'));
+  await out(logo, fg, path.join(res, 'ic_launcher_foreground.png'));
 }
 // cor de fundo do ícone adaptativo = cor média da logo
 const { dominant } = await sharp(logo).stats();

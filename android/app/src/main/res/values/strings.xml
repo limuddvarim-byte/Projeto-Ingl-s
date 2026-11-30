@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Inglês</string>
+    <string name="tracker_label">Inglês — cronômetro de streaming</string>
+    <string name="accessibility_desc">Detecta qual app de streaming está aberto para contar seu tempo diário de inglês (Netflix, Disney+, HBO Max, Crunchyroll, Prime Video, Apple TV e YouTube). Não lê o conteúdo da tela.</string>
+    <string name="profile_name">Espaço Inglês</string>
+</resources>
