@@ -1,0 +1,59 @@
+// App do computador (Windows) da tríade Inglês — Java 21 + JavaFX WebView.
+plugins {
+    id 'java'
+    id 'application'
+}
+
+def baseVersion = file('../version.txt').text.trim()
+version = System.getenv('APP_VERSION') ?: "${baseVersion}.0"
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+repositories { mavenCentral() }
+
+// No CI usamos um JDK que já traz o JavaFX (Liberica "jdk+fx"), então -PbundledFx=true dispensa estas dependências.
+def fxVersion = '21.0.5'
+def osName = System.getProperty('os.name').toLowerCase()
+def fxPlatform = osName.contains('win') ? 'win' : osName.contains('mac') ? 'mac' : 'linux'
+def bundledFx = project.hasProperty('bundledFx')
+
+dependencies {
+    implementation 'com.google.code.gson:gson:2.11.0'
+    if (!bundledFx) {
+        ['base', 'graphics', 'controls', 'web', 'media', 'swing'].each { m ->
+            implementation "org.openjfx:javafx-${m}:${fxVersion}:${fxPlatform}"
+        }
+    }
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+application {
+    mainClass = 'app.ingles.Main'
+}
+
+jar {
+    manifest { attributes('Implementation-Version': version, 'Main-Class': 'app.ingles.Main') }
+}
+
+processResources {
+    // versão disponível em tempo de execução
+    filesMatching('app.properties') { expand(version: version) }
+}
+
+test { useJUnitPlatform() }
+
+tasks.register('copyLibs', Copy) {
+    from configurations.runtimeClasspath.filter { !it.name.startsWith('javafx-') }
+    into layout.buildDirectory.dir('jpackage-input')
+}
+tasks.register('jpackageInput', Copy) {
+    dependsOn jar, copyLibs
+    from jar
+    into layout.buildDirectory.dir('jpackage-input')
+}

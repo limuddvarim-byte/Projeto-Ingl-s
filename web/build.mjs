@@ -33,7 +33,11 @@ for (const f of FONTS) {
     const file = `${f.pkg}-latin-${w}-normal.woff2`;
     if (!fs.existsSync(path.join(dir, file))) continue;
     fs.copyFileSync(path.join(dir, file), path.join(dist, 'fonts', file));
-    css += `@font-face{font-family:'${f.name}';font-style:normal;font-display:swap;font-weight:${w};src:url(fonts/${file}) format('woff2')}\n`;
+    // .woff de reserva: o WebView do Java (app do PC) não lê woff2
+    const woff = file.replace(/\.woff2$/, '.woff');
+    const hasWoff = fs.existsSync(path.join(dir, woff));
+    if (hasWoff) fs.copyFileSync(path.join(dir, woff), path.join(dist, 'fonts', woff));
+    css += `@font-face{font-family:'${f.name}';font-style:normal;font-display:swap;font-weight:${w};src:url(fonts/${file}) format('woff2')${hasWoff ? `,url(fonts/${woff}) format('woff')` : ''}}\n`;
   }
 }
 fs.writeFileSync(path.join(dist, 'fonts.css'), css);

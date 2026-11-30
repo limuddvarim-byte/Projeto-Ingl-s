@@ -26,6 +26,7 @@ function useTheme() {
   const s = useStore((x) => x.settings);
   useEffect(() => {
     const r = document.documentElement;
+    r.classList.toggle('fx', platform.kind === 'desktop');
     r.dataset.theme = s.theme === 'light' ? 'light' : 'dark';
     r.dataset.phraseColor = s.phraseColor === 'turquoise' ? 'turquoise' : 'auto';
     r.style.setProperty('--font-ui', fontStack(s.uiFont));

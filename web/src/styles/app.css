@@ -540,3 +540,9 @@ button.mini:hover { color: var(--text); }
 }
 .g-wide { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
 @media (max-width: 1000px) { .g-wide { grid-template-columns: 1fr; } }
+
+/* WebView do Java (app do PC): texto com gradiente vira cor sólida vibrante */
+.fx .brand b, .fx .page-title .grad { background: none; color: #3dd6ff; -webkit-text-fill-color: currentColor; }
+.fx[data-theme='light'] .brand b, .fx[data-theme='light'] .page-title .grad { color: #3d6bff; }
+.fx .card.glow::before { display: none; }
+.fx .card.glow { border-color: rgba(61, 139, 255, 0.45); box-shadow: 0 0 0 1px rgba(139, 92, 255, 0.25), 0 0 40px rgba(61, 139, 255, 0.12); }

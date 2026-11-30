@@ -104,7 +104,7 @@ export function Ring({ value, size = 120, stroke = 12, grad = ['#19d8c8', '#8b5c
           </linearGradient>
         </defs>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-2)" stroke-width={stroke} />
-        <circle
+        {v > 0 && <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
@@ -115,7 +115,7 @@ export function Ring({ value, size = 120, stroke = 12, grad = ['#19d8c8', '#8b5c
           stroke-dasharray={c}
           stroke-dashoffset={c * (1 - v)}
           style={{ transition: 'stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)' }}
-        />
+        />}
       </svg>
       <div class="center">{children}</div>
     </div>

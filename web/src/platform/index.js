@@ -8,6 +8,9 @@ function detectKind() {
   const q = new URLSearchParams(location.search);
   const p = q.get('p');
   if (p) return p;
+  const ua = navigator.userAgent || '';
+  if (/InglesDesktop/.test(ua)) return 'desktop';
+  if (/InglesAndroid/.test(ua)) return 'android';
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id && chrome.storage) return 'extension';
   return 'web';
 }

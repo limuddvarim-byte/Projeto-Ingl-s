@@ -1,0 +1,10 @@
+# Servidor de sincronização da tríade Inglês.
+# Passo a passo completo em docs/SINCRONIZACAO-CLOUDFLARE.md
+name = "ingles-sync"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[kv_namespaces]]
+binding = "INGLES"
+# troque pelo id que o comando `npx wrangler kv namespace create INGLES` mostrar
+id = "COLE_AQUI_O_ID_DO_KV"
