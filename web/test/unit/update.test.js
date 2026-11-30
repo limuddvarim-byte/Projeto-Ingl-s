@@ -47,14 +47,14 @@ test('ankiConnect cria modelo, baralho e envia áudio', async () => {
   const id = await anki.addNote({ deck: 'Inglês', front: 'F', back: 'B', audioB64: 'AAA', audioName: 'a.mp3' });
   assert.equal(id, 123);
   const actions = calls.map((c) => c.action);
-  assert.deepEqual(actions, ['modelNames', 'createModel', 'createDeck', 'addNote', 'sync']);
-  const note = calls[3].params.note;
+  assert.deepEqual(actions, ['requestPermission', 'modelNames', 'createModel', 'createDeck', 'addNote', 'sync']);
+  const note = calls[4].params.note;
   assert.equal(note.deckName, 'Inglês');
   assert.deepEqual(note.audio[0].fields, ['Audio']);
 });
 
 test('ankiConnect propaga erros do Anki', async () => {
-  const anki = ankiConnect(async () => ({ status: 200, text: JSON.stringify({ result: null, error: 'deck was not found' }) }));
+  const anki = ankiConnect(async (r) => ({ status: 200, text: JSON.stringify(JSON.parse(r.body).action === 'requestPermission' ? { result: { permission: 'granted' }, error: null } : { result: null, error: 'deck was not found' }) }));
   await assert.rejects(() => anki.decks(), /deck was not found/);
   const off = ankiConnect(async () => {
     throw new Error('ECONNREFUSED');

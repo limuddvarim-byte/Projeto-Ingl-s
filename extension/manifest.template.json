@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Inglês",
+  "short_name": "Inglês",
+  "version": "__VERSION__",
+  "description": "Frases, flashcards e cronômetro de inglês nos streamings — sincronizado com o app do PC e do celular.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0yow8Ajc3QP8i4zPf9jZogrKup80O/mvPCX2OBy4WrlCwHiyZRAE1V/FiKbvXS6cPgL8h50SZ9rgWOjT+0HDsy9ZvGu17VwdierAF1dut6siTgehftXgoDyKcJAdHHUoNmEOgHvC2+WGMlxYojUMiYzoxP0VjIyMkYn31BFlynB75xng11Nm+tb0N+HHMFAM+zRPWaAOJZ8LlArtpuZmQ8uvHqPWVj2xs+OjqUtLiILULa7kaDkAtlwFzXJPBOePwC88kSJw0H4wCP8vtjL6cM8ZvfGVz0bpDHSiKLzFo4yB0lLb7KM1BGcYF0RwVqERDWM1z2184aRk8UBdSxizMwIDAQAB",
+  "icons": { "16": "ui/icons/logo-16.png", "32": "ui/icons/logo-32.png", "48": "ui/icons/logo-48.png", "128": "ui/icons/logo-128.png" },
+  "action": { "default_title": "Inglês", "default_icon": { "16": "ui/icons/logo-16.png", "32": "ui/icons/logo-32.png" } },
+  "side_panel": { "default_path": "ui/index.html" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage", "unlimitedStorage", "sidePanel", "tabs", "alarms", "contextMenus", "clipboardRead", "clipboardWrite", "notifications"],
+  "host_permissions": [
+    "https://api.elevenlabs.io/*",
+    "https://storage.googleapis.com/*",
+    "https://api.github.com/*",
+    "https://*.workers.dev/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "optional_host_permissions": ["https://*/*"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.netflix.com/*", "https://*.disneyplus.com/*", "https://*.max.com/*", "https://*.hbomax.com/*",
+        "https://*.crunchyroll.com/*", "https://*.primevideo.com/*", "https://*.amazon.com/*", "https://*.amazon.com.br/*",
+        "https://tv.apple.com/*", "https://*.youtube.com/*"
+      ],
+      "js": ["content-streaming.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://gemini.google.com/*", "https://chatgpt.com/*", "https://claude.ai/*"],
+      "js": ["content-ai.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "capture-subtitle": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "Adicionar a legenda da tela às Frases" }
+  }
+}
